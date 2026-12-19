@@ -183,6 +183,13 @@ export default function App() {
     }
   };
 
+  const handleNewRoom = () => {
+    const fresh = `demo-${Math.random().toString(36).slice(2, 8)}`;
+    setLogs([]);
+    setRoomDraft(fresh);
+    setRoomId(fresh);
+  };
+
   const handleCopyRoomLink = () => {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && navigator.clipboard) {
       void navigator.clipboard.writeText(window.location.href);
@@ -262,6 +269,9 @@ export default function App() {
               />
               <Pressable onPress={handleSwitchRoom} style={styles.smallBtn}>
                 <Text style={styles.smallBtnText}>Switch Scope</Text>
+              </Pressable>
+              <Pressable onPress={handleNewRoom} style={styles.smallBtn}>
+                <Text style={styles.smallBtnText}>New Room</Text>
               </Pressable>
               {Platform.OS === 'web' && (
                 <Pressable onPress={handleCopyRoomLink} style={styles.smallBtnAccent}>

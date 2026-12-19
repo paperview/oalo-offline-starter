@@ -237,7 +237,7 @@ export class OfflineSyncEngine {
     }
 
     this.log('scope', `Active scope bound to ${this.session.scope_id} (strictly isolated)`);
-    this.createClient(this.session);
+    await this.createClient(this.session);
 
     if (this.mode === 'ws') {
       await this.connectWebSocket();
@@ -264,7 +264,7 @@ export class OfflineSyncEngine {
     }
   }
 
-  private createClient(session: SandboxSession) {
+  private async createClient(session: SandboxSession): Promise<void> {
     this.clearSubscriptions();
     const client = new SyncClient({
       db: this.db,
@@ -276,17 +276,21 @@ export class OfflineSyncEngine {
           role: ChannelRole.BIDIRECTIONAL,
           tables: [{ name: 'sandbox_notes' }],
           activeScopes: [session.scope_id],
-          params: { env: 'dev' },
+          params: { env: 'dev', token: session.token },
         } as any,
         {
           topic: 'sync:app:sandbox_merkle',
           role: ChannelRole.PULL,
           tables: [{ name: 'sandbox_status' }],
-          params: { env: 'dev' },
+          params: { env: 'dev', token: session.token },
         },
       ],
       pushBatchSize: 25,
     });
+
+    await client.initialize();
+    client.setToken(session.token);
+    (client as any).connectExtra = { env: 'dev' };
 
     this.unsubs.push(
       client.onStateChange((state) => {
@@ -331,6 +335,8 @@ export class OfflineSyncEngine {
     if (!this.client || !this.session) return;
     try {
       await this.client.connect(this.session.token, { env: 'dev' });
+      this.callbacks.onConnectionChanged(ConnectionState.CONNECTED);
+      await this.client.syncUnified();
       this.emitLocalState();
       await this.verifyMerkleNow();
     } catch (err) {
@@ -353,7 +359,7 @@ export class OfflineSyncEngine {
 
     if (!this.session) {
       this.session = await this.acquireSession(this.roomId);
-      if (this.session) this.createClient(this.session);
+      if (this.session) await this.createClient(this.session);
     }
 
     if (next === 'http_fallback') {
@@ -508,8 +514,9 @@ export class OfflineSyncEngine {
     this.flushInFlight = true;
     const queuedBefore = this.db.getPendingChanges(50).length;
     try {
-      // Ensure the client has the auth token even if WS was never connected
-      (this.client as any).authToken = this.session.token;
+      // Ensure the client has the auth token + env even if WS was never connected
+      this.client.setToken(this.session.token);
+      (this.client as any).connectExtra = { env: 'dev' };
       await this.client.syncUnifiedOverHttp();
       this.emitLocalState();
       const queuedAfter = this.db.getPendingChanges(50).length;

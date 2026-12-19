@@ -34,12 +34,7 @@ function initialRoomId(): string {
     const saved = window.localStorage.getItem('oalo_demo_room');
     if (saved && /^[a-z0-9][a-z0-9-]{2,31}$/.test(saved)) return saved;
   }
-  const adj = ['amber', 'cedar', 'coral', 'ember', 'frost', 'nova', 'pine', 'sage'];
-  const noun = ['atlas', 'beacon', 'comet', 'delta', 'falcon', 'grove', 'prism', 'ridge'];
-  const a = adj[Math.floor(Math.random() * adj.length)];
-  const n = noun[Math.floor(Math.random() * noun.length)];
-  const num = Math.floor(Math.random() * 899) + 100;
-  return `${a}-${n}-${num}`;
+  return `demo-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function logColor(kind: SyncLogEntry['kind']): string {

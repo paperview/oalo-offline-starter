@@ -290,8 +290,8 @@ export class OfflineSyncEngine {
     });
 
     await client.initialize();
-    client.setToken(session.token);
-    (client as any).connectExtra = { env: 'dev' };
+    this.client = client;
+    this.prepareHttpFallback(session);
 
     this.unsubs.push(
       client.onStateChange((state) => {
@@ -347,8 +347,12 @@ export class OfflineSyncEngine {
         void this.refreshMerkleBadgeFromEvent(ev);
       })
     );
+  }
 
-    this.client = client;
+  private prepareHttpFallback(session: SandboxSession) {
+    if (!this.client) return;
+    this.client.setToken(session.token);
+    (this.client as any).connectExtra = { env: 'dev' };
   }
 
   private async connectWebSocket() {
@@ -534,9 +538,7 @@ export class OfflineSyncEngine {
     this.flushInFlight = true;
     const queuedBefore = this.db.getPendingChanges(50).length;
     try {
-      // Ensure the client has the auth token + env even if WS was never connected
-      this.client.setToken(this.session.token);
-      (this.client as any).connectExtra = { env: 'dev' };
+      this.prepareHttpFallback(this.session);
       await this.client.syncUnifiedOverHttp();
       this.emitLocalState();
       const queuedAfter = this.db.getPendingChanges(50).length;
@@ -610,7 +612,10 @@ export class OfflineSyncEngine {
 
     try {
       const local = await this.computeLocalMerkle('sandbox_status');
-      const resp = await fetch(`${DEFAULT_OALO_URL}/api/sync/member/merkle/verify`, {
+      const verifyUrl = this.client
+        ? this.client.memberSyncUri('/merkle/verify')
+        : `${DEFAULT_OALO_URL}/api/sync/member/merkle/verify`;
+      const resp = await fetch(verifyUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

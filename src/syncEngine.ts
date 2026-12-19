@@ -302,6 +302,8 @@ export class OfflineSyncEngine {
           this.log('ws', 'WebSocket connected (Phoenix Channel)');
         } else if (state === ConnectionState.RECONNECTING) {
           this.log('ws', 'WebSocket stalled/reconnecting — HTTP fallback ready');
+        } else if (state === ConnectionState.DISCONNECTED) {
+          this.log('ws', 'WebSocket disconnected');
         }
       })
     );

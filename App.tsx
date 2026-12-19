@@ -111,9 +111,19 @@ export default function App() {
     const handleBrowserOffline = () => {
       if (active) setConnState(ConnectionState.DISCONNECTED);
     };
+    const handleVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        engineRef.current &&
+        engineRef.current.mode !== 'offline'
+      ) {
+        void engineRef.current.syncNow();
+      }
+    };
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       window.addEventListener('online', handleBrowserOnline);
       window.addEventListener('offline', handleBrowserOffline);
+      document.addEventListener('visibilitychange', handleVisibility);
     }
 
     return () => {
@@ -121,6 +131,7 @@ export default function App() {
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
         window.removeEventListener('online', handleBrowserOnline);
         window.removeEventListener('offline', handleBrowserOffline);
+        document.removeEventListener('visibilitychange', handleVisibility);
       }
       void engine.destroy();
     };

@@ -437,7 +437,7 @@ export default function App() {
         {/* Footer CTA */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            Connected to Oalo’s ephemeral 24-hour public sync sandbox. Want your own dedicated Postgres 16 + Sync Base?
+            Connected to Oalo’s ephemeral 24-hour public sync sandbox. Want your own dedicated Postgres + Sync Base?
           </Text>
           <Pressable
             onPress={() => void Linking.openURL(DEPLOY_URL)}

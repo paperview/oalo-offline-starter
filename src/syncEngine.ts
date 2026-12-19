@@ -637,7 +637,7 @@ export class OfflineSyncEngine {
           serverHash: local.rootHash,
           rowCount: local.rowCount,
           checkedAt: nowTime(),
-          detail: 'SHA-256 Merkle root verified against Postgres 16',
+          detail: 'SHA-256 Merkle root verified against Postgres',
         });
         this.log(
           'merkle',

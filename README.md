@@ -2,7 +2,7 @@
 
 [![Deploy on Oalo](https://oalo.ai/api/badge/deploy)](https://platform.oalo.ai/deploy?repo=https://github.com/paperview/oalo-offline-starter)
 
-A zero-signup, real-world starter demonstrating **local-first SQLite ↔ Postgres 16 sync** across **iOS, Android, and Web** powered by [`@synclib-io/core`](https://www.npmjs.com/package/@synclib-io/core) + [`@synclib-io/sync`](https://www.npmjs.com/package/@synclib-io/sync) + Oalo's Elixir sync engine.
+A zero-signup, real-world starter demonstrating **local-first SQLite ↔ Postgres sync** across **iOS, Android, and Web** powered by [`@synclib-io/core`](https://www.npmjs.com/package/@synclib-io/core) + [`@synclib-io/sync`](https://www.npmjs.com/package/@synclib-io/sync) + Oalo's Elixir sync engine.
 
 ## What You Can Test in 20 Seconds (Zero Signup)
 
@@ -35,10 +35,10 @@ Expo App (iOS / Android: expo-sqlite  |  Web: sql.js + IndexedDB)
   │     ├── Primary:  Phoenix WebSocket (sync:app:sandbox_scoped, activeScopes: ["room:<id>"])
   │     ├── Fallback: HTTP /api/sync/member/push + GET /api/sync/member/:table
   │     └── Integrity: SHA-256 MerkleComputer ↔ POST /api/sync/member/merkle/verify
-  └── Oalo Base (Elixir SyncServer + Dedicated Postgres 16)
+  └── Oalo Base (Elixir SyncServer + Dedicated Postgres)
 ```
 
-## Move to Your Own Dedicated Postgres 16 + Sync Base (1 Click)
+## Move to Your Own Dedicated Postgres + Sync Base (1 Click)
 
 Ready to build your own app with private auth, custom tables, push-to-deploy GitHub webhooks, and zero shared-tenant limits?
 

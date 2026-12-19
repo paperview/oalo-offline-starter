@@ -6,12 +6,19 @@
     "orientation": "portrait",
     "scheme": "oalo-offline",
     "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "ai.oalo.offlinestarter"
+    },
+    "android": {
+      "package": "ai.oalo.offlinestarter"
+    },
     "web": {
       "bundler": "metro",
       "output": "single"
     },
     "plugins": [
-      "expo-sqlite"
+      "expo-sqlite",
+      "@synclib-io/expo-background"
     ]
   }
 }

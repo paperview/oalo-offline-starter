@@ -117,7 +117,9 @@ export default function App() {
         engineRef.current &&
         engineRef.current.mode !== 'offline'
       ) {
-        void engineRef.current.syncNow();
+        // Sync deltas on tab focus without re-hashing local SQLite on every switch;
+        // production apps run Merkle verification on a 24h interval or on demand.
+        void engineRef.current.syncNow({ verifyMerkle: false });
       }
     };
     if (Platform.OS === 'web' && typeof window !== 'undefined') {

@@ -517,7 +517,7 @@ export class OfflineSyncEngine {
     }
   }
 
-  async syncNow(): Promise<void> {
+  async syncNow(options?: { verifyMerkle?: boolean }): Promise<void> {
     if (this.mode === 'offline') {
       this.log('sqlite', 'Still offline — queued items stay safe in SQLite');
       return;
@@ -532,7 +532,9 @@ export class OfflineSyncEngine {
         await this.runHttpFallbackSync('manual-fallback');
       }
     }
-    await this.verifyMerkleNow();
+    if (options?.verifyMerkle !== false) {
+      await this.verifyMerkleNow();
+    }
   }
 
   async runHttpFallbackSync(reason: string): Promise<void> {

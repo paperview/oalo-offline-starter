@@ -63,6 +63,18 @@ function getWsUrl(): string {
   return `${DEFAULT_OALO_URL.replace(/^http/, 'ws')}/socket`;
 }
 
+function loadOptionalNativeBackgroundPush(): any {
+  try {
+    // Active in Expo prebuild / EAS native builds when @synclib-io/expo-background
+    // is linked; safely returns null in Web and Expo Go.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const mod = require('@synclib-io/expo-background');
+    return mod?.expoBackgroundPush?.isSupported ? mod.expoBackgroundPush : null;
+  } catch {
+    return null;
+  }
+}
+
 function nowTime(): string {
   return new Date().toLocaleTimeString([], {
     hour12: false,
@@ -535,6 +547,72 @@ export class OfflineSyncEngine {
     if (options?.verifyMerkle !== false) {
       await this.verifyMerkleNow();
     }
+  }
+
+  /** Arm native iOS/Android zero-VM background outbox pusher when app backgrounds. */
+  async onAppBackground(): Promise<boolean> {
+    const bg = loadOptionalNativeBackgroundPush();
+    if (!bg || !this.db || !this.session) return false;
+    const pending = this.db.getPendingChanges(50);
+    const notesChanges = pending.filter((c) => c.tableName === 'sandbox_notes');
+    if (notesChanges.length === 0) {
+      await bg.cancelBackgroundPush();
+      return false;
+    }
+    const topic = `sync:scope:${this.session.scope_id}`;
+    const pushUrl = `${DEFAULT_OALO_URL}/api/sync/member/push`;
+    await bg.scheduleBackgroundPush({
+      userId: `sandbox:${this.roomId}`,
+      clientId: this.session.client_id,
+      accessToken: this.session.token,
+      batches: [
+        {
+          topic,
+          pushUrl,
+          bodyJson: JSON.stringify({
+            topic,
+            env: 'dev',
+            pending_changes: notesChanges.map((c) => ({
+              local_seqnum: c.seqnum,
+              table: c.tableName,
+              row_id: c.rowId,
+              operation: c.operation,
+              ...(c.data ? { data: JSON.parse(c.data) } : {}),
+            })),
+          }),
+          changeRefs: notesChanges.map((c) => ({
+            localSeqnum: c.seqnum,
+            tableName: c.tableName,
+            rowId: c.rowId,
+          })),
+        },
+      ],
+    });
+    this.log('http', `Armed native OS background push (${notesChanges.length} queued)`);
+    return true;
+  }
+
+  /** Reconcile acks settled by native iOS/Android background pusher on foreground resume. */
+  async onAppForeground(): Promise<number> {
+    const bg = loadOptionalNativeBackgroundPush();
+    if (!bg || !this.db) return 0;
+    const receipt = await bg.consumeBackgroundAcks();
+    await bg.cancelBackgroundPush();
+    if (!receipt || !Array.isArray(receipt.batches)) return 0;
+    let settled = 0;
+    for (const batch of receipt.batches) {
+      for (const ack of batch.acks ?? []) {
+        try {
+          await this.db.deleteChange(ack.local_seqnum);
+          settled++;
+        } catch {}
+      }
+    }
+    if (settled > 0) {
+      this.emitLocalState();
+      this.log('http', `Reconciled ${settled} background-delivered write(s) on resume`);
+    }
+    return settled;
   }
 
   async runHttpFallbackSync(reason: string): Promise<void> {

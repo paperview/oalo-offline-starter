@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   Linking,
   Platform,
   Pressable,
@@ -128,8 +129,24 @@ export default function App() {
       document.addEventListener('visibilitychange', handleVisibility);
     }
 
+    const appStateSub =
+      Platform.OS !== 'web'
+        ? AppState.addEventListener('change', (nextState) => {
+            if (nextState === 'background' || nextState === 'inactive') {
+              void engineRef.current?.onAppBackground();
+            } else if (nextState === 'active') {
+              void engineRef.current?.onAppForeground().then(() => {
+                if (engineRef.current && engineRef.current.mode !== 'offline') {
+                  void engineRef.current.syncNow({ verifyMerkle: false });
+                }
+              });
+            }
+          })
+        : null;
+
     return () => {
       active = false;
+      appStateSub?.remove();
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
         window.removeEventListener('online', handleBrowserOnline);
         window.removeEventListener('offline', handleBrowserOffline);

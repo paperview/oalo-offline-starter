@@ -73,9 +73,16 @@ function loadOptionalNativeBackgroundPush(): any {
     if (!nativeMod) return null;
     return {
       isSupported: true,
-      scheduleBackgroundPush: (job: any) => nativeMod.scheduleBackgroundPush(job),
+      scheduleBackgroundPush: (job: any) =>
+        typeof nativeMod.scheduleBackgroundPushJson === 'function'
+          ? nativeMod.scheduleBackgroundPushJson(JSON.stringify(job))
+          : nativeMod.scheduleBackgroundPush(job),
       cancelBackgroundPush: () => nativeMod.cancelBackgroundPush(),
-      consumeBackgroundAcks: () => nativeMod.consumeBackgroundAcks(),
+      consumeBackgroundAcks: async () => {
+        const raw = await nativeMod.consumeBackgroundAcks();
+        if (!raw) return null;
+        return typeof raw === 'string' ? JSON.parse(raw) : raw;
+      },
       getBackgroundPushStatus: () => nativeMod.getBackgroundPushStatus(),
     };
   } catch {
@@ -521,11 +528,14 @@ export class OfflineSyncEngine {
 
   private async triggerPushIfOnline(): Promise<void> {
     if (this.mode === 'offline') {
-      // Eagerly arm the native OS background pusher (iOS URLSession.background /
-      // Android WorkManager) right on the offline write so delivery is guaranteed
-      // even if the user immediately locks the phone.
-      void this.onAppBackground().catch(() => {});
+      await this.onAppBackground();
       return;
+    }
+    // Even if user turned on Airplane Mode without toggling "Go Offline",
+    // eagerly arm native OS background push whenever the WebSocket isn't live.
+    const wsConnected = this.client?.connectionState === ConnectionState.CONNECTED;
+    if (!wsConnected) {
+      await this.onAppBackground();
     }
     if (this.mode === 'http_fallback') {
       await this.runHttpFallbackSync('write');
@@ -535,12 +545,17 @@ export class OfflineSyncEngine {
       try {
         await this.client.syncUnified();
         this.emitLocalState();
+        // If foreground push succeeded and outbox is now empty, disarm OS job.
+        if (this.db && this.db.getPendingChanges(1).length === 0) {
+          const bg = loadOptionalNativeBackgroundPush();
+          if (bg) await bg.cancelBackgroundPush().catch(() => {});
+        }
       } catch {
         // WS may be throttled/dropped — automatically degrade to HTTP fallback!
         this.log('http', 'WS push stalled — draining outbox over HTTP fallback');
         await this.runHttpFallbackSync('auto-degrade');
         if (this.db && this.db.getPendingChanges(1).length > 0) {
-          void this.onAppBackground().catch(() => {});
+          await this.onAppBackground();
         }
       }
     }
@@ -568,68 +583,80 @@ export class OfflineSyncEngine {
 
   /** Arm native iOS/Android zero-VM background outbox pusher when app backgrounds. */
   async onAppBackground(): Promise<boolean> {
-    const bg = loadOptionalNativeBackgroundPush();
-    if (!bg || !this.db || !this.session) return false;
-    const pending = this.db.getPendingChanges(50);
-    const notesChanges = pending.filter((c) => c.tableName === 'sandbox_notes');
-    if (notesChanges.length === 0) {
-      await bg.cancelBackgroundPush();
+    try {
+      const bg = loadOptionalNativeBackgroundPush();
+      if (!bg || !this.db || !this.session) return false;
+      const pending = this.db.getPendingChanges(50);
+      const notesChanges = pending.filter((c) => c.tableName === 'sandbox_notes');
+      if (notesChanges.length === 0) {
+        await bg.cancelBackgroundPush();
+        return false;
+      }
+      const topic = `sync:scope:${this.session.scope_id}`;
+      const pushUrl = `${DEFAULT_OALO_URL}/api/sync/member/push`;
+      await bg.scheduleBackgroundPush({
+        userId: `sandbox:${this.roomId}`,
+        clientId: this.session.client_id,
+        accessToken: this.session.token,
+        batches: [
+          {
+            topic,
+            pushUrl,
+            bodyJson: JSON.stringify({
+              topic,
+              env: 'dev',
+              pending_changes: notesChanges.map((c) => ({
+                local_seqnum: c.seqnum,
+                table: c.tableName,
+                row_id: c.rowId,
+                operation: c.operation,
+                ...(c.data ? { data: JSON.parse(c.data) } : {}),
+              })),
+            }),
+            changeRefs: notesChanges.map((c) => ({
+              localSeqnum: c.seqnum,
+              tableName: c.tableName,
+              rowId: c.rowId,
+            })),
+          },
+        ],
+      });
+      this.log('http', `Armed native OS background push (${notesChanges.length} queued)`);
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log('error', `Background push arm failed: ${msg}`);
       return false;
     }
-    const topic = `sync:scope:${this.session.scope_id}`;
-    const pushUrl = `${DEFAULT_OALO_URL}/api/sync/member/push`;
-    await bg.scheduleBackgroundPush({
-      userId: `sandbox:${this.roomId}`,
-      clientId: this.session.client_id,
-      accessToken: this.session.token,
-      batches: [
-        {
-          topic,
-          pushUrl,
-          bodyJson: JSON.stringify({
-            topic,
-            env: 'dev',
-            pending_changes: notesChanges.map((c) => ({
-              local_seqnum: c.seqnum,
-              table: c.tableName,
-              row_id: c.rowId,
-              operation: c.operation,
-              ...(c.data ? { data: JSON.parse(c.data) } : {}),
-            })),
-          }),
-          changeRefs: notesChanges.map((c) => ({
-            localSeqnum: c.seqnum,
-            tableName: c.tableName,
-            rowId: c.rowId,
-          })),
-        },
-      ],
-    });
-    this.log('http', `Armed native OS background push (${notesChanges.length} queued)`);
-    return true;
   }
 
   /** Reconcile acks settled by native iOS/Android background pusher on foreground resume. */
   async onAppForeground(): Promise<number> {
-    const bg = loadOptionalNativeBackgroundPush();
-    if (!bg || !this.db) return 0;
-    const receipt = await bg.consumeBackgroundAcks();
-    await bg.cancelBackgroundPush();
-    if (!receipt || !Array.isArray(receipt.batches)) return 0;
-    let settled = 0;
-    for (const batch of receipt.batches) {
-      for (const ack of batch.acks ?? []) {
-        try {
-          await this.db.deleteChange(ack.local_seqnum);
-          settled++;
-        } catch {}
+    try {
+      const bg = loadOptionalNativeBackgroundPush();
+      if (!bg || !this.db) return 0;
+      const receipt = await bg.consumeBackgroundAcks();
+      if (!receipt || !Array.isArray(receipt.batches)) return 0;
+      await bg.cancelBackgroundPush();
+      let settled = 0;
+      for (const batch of receipt.batches) {
+        for (const ack of batch.acks ?? []) {
+          try {
+            await this.db.deleteChange(ack.local_seqnum);
+            settled++;
+          } catch {}
+        }
       }
+      if (settled > 0) {
+        this.emitLocalState();
+        this.log('http', `Reconciled ${settled} background-delivered write(s) on resume`);
+      }
+      return settled;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.log('error', `Background reconcile failed: ${msg}`);
+      return 0;
     }
-    if (settled > 0) {
-      this.emitLocalState();
-      this.log('http', `Reconciled ${settled} background-delivered write(s) on resume`);
-    }
-    return settled;
   }
 
   async runHttpFallbackSync(reason: string): Promise<void> {

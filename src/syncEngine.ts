@@ -355,6 +355,7 @@ export class OfflineSyncEngine {
     try {
       await this.client.connect(this.session.token, { env: 'dev' });
       this.callbacks.onConnectionChanged(ConnectionState.CONNECTED);
+      await this.client.syncUnified();
       this.emitLocalState();
       await this.verifyMerkleNow();
     } catch (err) {

@@ -108,8 +108,25 @@ export default function App() {
 
     void engine.init();
 
+    const handleBrowserOnline = () => {
+      if (engineRef.current && engineRef.current.mode !== 'offline') {
+        void engineRef.current.syncNow();
+      }
+    };
+    const handleBrowserOffline = () => {
+      if (active) setConnState(ConnectionState.DISCONNECTED);
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('online', handleBrowserOnline);
+      window.addEventListener('offline', handleBrowserOffline);
+    }
+
     return () => {
       active = false;
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('online', handleBrowserOnline);
+        window.removeEventListener('offline', handleBrowserOffline);
+      }
       void engine.destroy();
     };
   }, [roomId]);
@@ -364,7 +381,7 @@ export default function App() {
                         onPress={() => void engineRef.current?.deleteNote(note)}
                         style={styles.deleteBtn}
                       >
-                        <Text style={styles.deleteBtnText}>×</Text>
+                        <Text style={styles.deleteBtnText}>Delete</Text>
                       </Pressable>
                     </View>
                   );
@@ -648,8 +665,15 @@ const styles = StyleSheet.create({
   statusTagQueued: { backgroundColor: '#3a2b0d' },
   statusTagSynced: { backgroundColor: '#0d3326' },
   statusTagText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
-  deleteBtn: { paddingHorizontal: 6, paddingVertical: 2 },
-  deleteBtnText: { color: '#64748b', fontSize: 18, fontWeight: '600' },
+  deleteBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#3f1d24',
+    backgroundColor: '#251015',
+  },
+  deleteBtnText: { color: '#fca5a5', fontSize: 11, fontWeight: '600' },
   queueEmpty: {
     backgroundColor: '#08291f',
     borderWidth: 1,

@@ -357,7 +357,13 @@ export default function App() {
                         </Text>
                         <Text style={styles.noteMeta}>
                           {note.author_device} ·{' '}
-                          {isQueued ? 'queued in local SQLite' : `synced #${note.seqnum}`}
+                          {new Date(note.last_modified_ms).toLocaleTimeString([], {
+                            hour12: false,
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                          })}{' '}
+                          · {isQueued ? 'queued in local SQLite' : `synced #${note.seqnum}`}
                         </Text>
                       </View>
 

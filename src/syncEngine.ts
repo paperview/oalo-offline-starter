@@ -175,6 +175,7 @@ export function readLocalNotes(db: SynclibDatabase, roomId: string): SandboxNote
       seqnum: row.seqnum != null ? Number(row.seqnum) : null,
     });
   }
+  notes.sort((a, b) => b.created_ms - a.created_ms || a.id.localeCompare(b.id));
   return notes;
 }
 

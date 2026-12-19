@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Oalo Offline Starter",
+    "slug": "oalo-offline-starter",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "oalo-offline",
+    "userInterfaceStyle": "dark",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-sqlite"
+    ]
+  }
+}

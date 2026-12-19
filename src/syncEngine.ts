@@ -520,7 +520,13 @@ export class OfflineSyncEngine {
   }
 
   private async triggerPushIfOnline(): Promise<void> {
-    if (this.mode === 'offline') return;
+    if (this.mode === 'offline') {
+      // Eagerly arm the native OS background pusher (iOS URLSession.background /
+      // Android WorkManager) right on the offline write so delivery is guaranteed
+      // even if the user immediately locks the phone.
+      void this.onAppBackground().catch(() => {});
+      return;
+    }
     if (this.mode === 'http_fallback') {
       await this.runHttpFallbackSync('write');
       return;
@@ -533,6 +539,9 @@ export class OfflineSyncEngine {
         // WS may be throttled/dropped — automatically degrade to HTTP fallback!
         this.log('http', 'WS push stalled — draining outbox over HTTP fallback');
         await this.runHttpFallbackSync('auto-degrade');
+        if (this.db && this.db.getPendingChanges(1).length > 0) {
+          void this.onAppBackground().catch(() => {});
+        }
       }
     }
   }

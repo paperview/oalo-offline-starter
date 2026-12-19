@@ -32,7 +32,7 @@ Out of the box, it connects to Oalo's **ephemeral 24-hour public sync sandbox** 
 Expo App (iOS / Android: expo-sqlite  |  Web: sql.js + IndexedDB)
   ├── Local writes → SQLite + _synclib_changes outbox (<1ms)
   ├── SyncClient (@synclib-io/sync)
-  │     ├── Primary:  Phoenix WebSocket (sync:app:sandbox_scoped, activeScopes: ["room:<id>"])
+  │     ├── Primary:  Phoenix WebSocket (sync:scope:room:<id> — O(room subscribers) fan-out)
   │     ├── Fallback: HTTP /api/sync/member/push + GET /api/sync/member/:table
   │     └── Integrity: SHA-256 MerkleComputer ↔ POST /api/sync/member/merkle/verify
   └── Oalo Base (Elixir SyncServer + Dedicated Postgres)

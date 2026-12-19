@@ -273,7 +273,7 @@ export class OfflineSyncEngine {
       clientId: session.client_id,
       channels: [
         {
-          topic: 'sync:app:sandbox_scoped',
+          topic: `sync:scope:${session.scope_id}`,
           role: ChannelRole.BIDIRECTIONAL,
           tables: [{ name: 'sandbox_notes' }],
           activeScopes: [session.scope_id],

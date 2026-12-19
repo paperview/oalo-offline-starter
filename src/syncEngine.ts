@@ -308,9 +308,28 @@ export class OfflineSyncEngine {
     this.unsubs.push(
       client.onSyncComplete((ev) => {
         this.emitLocalState();
+        const tables = Array.from(
+          new Set([
+            ...Object.keys(ev.pushStats || {}),
+            ...Object.keys(ev.pullStats || {}),
+            ...Object.keys(ev.tableSeqnums || {}),
+          ])
+        );
+        const target =
+          tables.length > 0
+            ? tables
+                .map((t) =>
+                  t === 'sandbox_notes'
+                    ? `sandbox_notes (room:${this.roomId})`
+                    : t === 'sandbox_status'
+                      ? 'sandbox_status (merkle)'
+                      : t
+                )
+                .join(', ')
+            : 'channels';
         this.log(
           'ws',
-          `Synced via WS: pushed ${ev.totalChangesSucceeded}/${ev.totalChangesPushed}, pulled ${ev.totalRowsPulled}`
+          `Synced ${target}: pushed ${ev.totalChangesSucceeded}/${ev.totalChangesPushed}, pulled ${ev.totalRowsPulled}`
         );
       })
     );
@@ -336,7 +355,6 @@ export class OfflineSyncEngine {
     try {
       await this.client.connect(this.session.token, { env: 'dev' });
       this.callbacks.onConnectionChanged(ConnectionState.CONNECTED);
-      await this.client.syncUnified();
       this.emitLocalState();
       await this.verifyMerkleNow();
     } catch (err) {

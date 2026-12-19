@@ -65,11 +65,19 @@ function getWsUrl(): string {
 
 function loadOptionalNativeBackgroundPush(): any {
   try {
-    // Active in Expo prebuild / EAS native builds when @synclib-io/expo-background
-    // is linked; safely returns null in Web and Expo Go.
+    // Look up the native SynclibBackground module registered by @synclib-io/expo-background
+    // via expo-modules-core (always present in Expo). Returns null cleanly in Web and Expo Go.
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const mod = require('@synclib-io/expo-background');
-    return mod?.expoBackgroundPush?.isSupported ? mod.expoBackgroundPush : null;
+    const { requireOptionalNativeModule } = require('expo-modules-core');
+    const nativeMod = requireOptionalNativeModule?.('SynclibBackground');
+    if (!nativeMod) return null;
+    return {
+      isSupported: true,
+      scheduleBackgroundPush: (job: any) => nativeMod.scheduleBackgroundPush(job),
+      cancelBackgroundPush: () => nativeMod.cancelBackgroundPush(),
+      consumeBackgroundAcks: () => nativeMod.consumeBackgroundAcks(),
+      getBackgroundPushStatus: () => nativeMod.getBackgroundPushStatus(),
+    };
   } catch {
     return null;
   }

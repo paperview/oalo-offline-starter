@@ -2,6 +2,8 @@
 
 [![Deploy on Oalo](https://oalo.ai/api/badge/deploy)](https://platform.oalo.ai/deploy?repo=https://github.com/paperview/oalo-offline-starter)
 
+https://github.com/user-attachments/assets/f87befca-9072-4538-948b-c4281777387c
+
 A zero-signup, real-world starter demonstrating **local-first SQLite ↔ Postgres sync** across **iOS, Android, and Web** powered by [`@synclib-io/core`](https://www.npmjs.com/package/@synclib-io/core) + [`@synclib-io/sync`](https://www.npmjs.com/package/@synclib-io/sync) + Oalo's Elixir sync engine.
 
 ## What You Can Test in 20 Seconds (Zero Signup)

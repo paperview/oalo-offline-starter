@@ -605,6 +605,9 @@ export class OfflineSyncEngine {
             bodyJson: JSON.stringify({
               topic,
               env: 'dev',
+              ...((this.client as any)?.getDeviceId?.()
+                ? { device_id: (this.client as any).getDeviceId() }
+                : {}),
               pending_changes: notesChanges.map((c) => ({
                 local_seqnum: c.seqnum,
                 table: c.tableName,

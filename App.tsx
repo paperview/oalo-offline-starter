@@ -368,7 +368,7 @@ export default function App() {
             ) : (
               <View style={styles.list}>
                 {notes.map((note) => {
-                  const isQueued = queuedRowIds.has(note.id) || note.seqnum === null;
+                  const isQueued = queuedRowIds.has(note.id);
                   return (
                     <View key={note.id} style={styles.noteRow}>
                       <Pressable
@@ -390,7 +390,12 @@ export default function App() {
                             minute: '2-digit',
                             second: '2-digit',
                           })}{' '}
-                          · {isQueued ? 'queued in local SQLite' : `synced #${note.seqnum}`}
+                          ·{' '}
+                          {isQueued
+                            ? 'queued in local SQLite'
+                            : note.seqnum != null
+                              ? `synced #${note.seqnum}`
+                              : 'synced (live)'}
                         </Text>
                       </View>
 
